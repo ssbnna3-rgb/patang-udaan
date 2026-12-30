@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Patang Udaan</title>
+<meta name="claude:search" content="A kite flying arcade game in Hinglish. Drag or use arrow keys to steer a kite, dodge birds and collect marigold flowers for points.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#1f6fb2;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Patang Udaan game"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,k,birds,flowers,score,t,state='start',last=0,tx,ty,overAt=0,best=0,keys={},lvl=1,sel=0,mute=false,ac;
+const KITES=[['#e63946','#ffd60a','#2a9d8f','#f72585'],['#14141f','#ff9f1c','#14141f','#ff9f1c'],['#7b2cbf','#80ed99','#7b2cbf','#80ed99']];
+function beep(f,d){if(mute)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function pause(){if(state==='play')state='pause';else if(state==='pause')state='play'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')state='pause'});
+try{best=+localStorage.getItem('pb')||0}catch(e){}
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function reset(){k={x:W/2,y:H*.65};tx=k.x;ty=k.y;birds=[];flowers=[];score=0;t=0;lvl=1}
+reset();
+function point(e){const r=c.getBoundingClientRect();tx=e.clientX-r.left;ty=e.clientY-r.top-50}
+function start(){if(state!=='play'&&performance.now()-overAt>600){reset();state='play'}}
+c.onpointerdown=e=>{const r=c.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+if(py<56&&px>W-60&&(state==='play'||state==='pause')){pause();return}
+if(py<56&&px>W-120&&px<=W-60){mute=!mute;return}
+if(state==='pause'){state='play'}
+if(state!=='play'){for(let i=0;i<3;i++)if(Math.hypot(px-W/2-(i-1)*70,py-H*.38-165)<30){sel=i;beep(500,.1);return}}
+start();point(e)};
+c.onpointermove=e=>{if(state==='play'&&(e.buttons||e.pointerType==='mouse'))point(e)};
+onkeydown=e=>{keys[e.key]=1;if(e.key==='p'||e.key==='Escape')pause();if(e.key===' '||e.key==='Enter')start()};
+onkeyup=e=>keys[e.key]=0;
+function update(s){
+t+=s;
+tx+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*350*s;
+ty+=((keys.ArrowDown||0)-(keys.ArrowUp||0))*350*s;
+tx=Math.max(20,Math.min(W-20,tx));ty=Math.max(30,Math.min(H-40,ty));
+const f=Math.min(1,s*9);k.x+=(tx-k.x)*f;k.y+=(ty-k.y)*f;
+if(Math.random()<s*(.6+lvl*.35)){const l=Math.random()<.5;birds.push({x:l?-30:W+30,y:Math.random()*H*.85,v:(l?1:-1)*(100+Math.random()*80+lvl*22)})}
+if(Math.random()<s*.9)flowers.push({x:20+Math.random()*(W-40),y:-20});
+for(const b of birds){b.x+=b.v*s;if(Math.hypot(b.x-k.x,b.y-k.y)<28){if(state==='play')beep(120,.5);state='over';overAt=performance.now();if(score>best){best=score;try{localStorage.setItem('pb',best)}catch(e){}}}}
+for(const p of flowers){p.y+=130*s;if(Math.hypot(p.x-k.x,p.y-k.y)<34){p.got=1;score++;const n=1+Math.floor(score/10);if(n>lvl){lvl=n;beep(1320,.35)}else beep(880,.1)}}
+birds=birds.filter(b=>b.x>-50&&b.x<W+50);
+flowers=flowers.filter(p=>!p.got&&p.y<H+20);
+}
+function draw(now){
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1f6fb2');g.addColorStop(1,'#ffd9a0');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.fillStyle='#3b2a4a';for(let i=0;i<W;i+=60){const h=30+(i*7%50);x.fillRect(i,H-h,56,h)}
+for(const p of flowers){x.fillStyle='#ff9f1c';for(let a=0;a<6;a++){x.beginPath();x.arc(p.x+Math.cos(a)*7,p.y+Math.sin(a)*7,6,0,7);x.fill()}x.fillStyle='#ffd60a';x.beginPath();x.arc(p.x,p.y,6,0,7);x.fill()}
+x.strokeStyle='#fff';x.lineWidth=1;x.beginPath();x.moveTo(k.x,k.y);x.quadraticCurveTo(W/2,H*.9,W/2,H);x.stroke();
+const q=(col,a,b,d,e)=>{x.fillStyle=col;x.beginPath();x.moveTo(k.x,k.y);x.lineTo(k.x+a,k.y+b);x.lineTo(k.x+d,k.y+e);x.fill()};
+const K=KITES[sel];q(K[0],0,-30,24,0);q(K[1],24,0,0,30);q(K[2],0,30,-24,0);q(K[3],-24,0,0,-30);
+x.strokeStyle='#e63946';x.lineWidth=3;x.beginPath();x.moveTo(k.x,k.y+30);for(let i=1;i<7;i++)x.lineTo(k.x+Math.sin(now/120+i)*7,k.y+30+i*7);x.stroke();
+x.strokeStyle='#14141f';x.lineWidth=4;for(const b of birds){const w=Math.sin(now/90+b.y)*9;x.beginPath();x.moveTo(b.x-18,b.y-w);x.quadraticCurveTo(b.x-7,b.y-6,b.x,b.y+3);x.quadraticCurveTo(b.x+7,b.y-6,b.x+18,b.y-w);x.stroke()}
+x.fillStyle='#fff';x.textAlign='left';x.font='bold 20px system-ui';x.fillText('Level '+lvl+'   Phool: '+score,16,32);x.font='14px system-ui';x.fillText('Best: '+best,16,54);x.font='24px system-ui';x.textAlign='center';x.fillText(mute?'🔇':'🔊',W-90,36);if(state==='play'||state==='pause')x.fillText(state==='pause'?'▶':'⏸',W-30,36);
+if(state==='pause'){x.fillStyle='#fff';x.font='bold 30px system-ui';x.fillText('Ruka hua hai',W/2,H*.45);x.font='17px system-ui';x.fillText('Jaari rakhne ke liye tap karein',W/2,H*.45+36)}
+if(state==='start'||state==='over'){x.fillStyle='#0008';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';
+x.font='bold 36px system-ui';x.fillText(state==='start'?'Patang Udaan':'Patang kat gayi!',W/2,H*.38);
+x.font='17px system-ui';x.fillText(state==='start'?'Ungli se patang udaiye':'Aapke phool: '+score,W/2,H*.38+40);
+x.fillText('Pakshiyon se bachiye, phool pakdiye',W/2,H*.38+68);
+x.font='bold 19px system-ui';x.fillText(state==='start'?'Shuru karne ke liye tap karein':'Phir se khelne ke liye tap karein',W/2,H*.38+118);
+KITES.forEach((K,i)=>{const a=W/2+(i-1)*70,b=H*.38+165;x.fillStyle=K[0];x.beginPath();x.arc(a,b,20,0,7);x.fill();x.fillStyle=K[1];x.beginPath();x.arc(a,b,9,0,7);x.fill();if(i===sel){x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(a,b,26,0,7);x.stroke()}})}
+}
+function loop(now){const s=Math.min(.04,(now-last)/1000||0);last=now;if(state==='play')update(s);draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
